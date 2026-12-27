@@ -337,6 +337,58 @@ fn compile_json_returns_symbols_and_errors() {
 }
 
 #[test]
+fn compile_json_checks_only_the_requested_uris() {
+    let json = torque_compiler::compile_json(
+        r#"{"files":[{"uri":"memory://a.tq","text":"macro A(x: Smi): String { return x; }"},{"uri":"memory://b.tq","text":"macro B(x: Smi): String { return x; }"}],"checkUris":["memory://b.tq"]}"#,
+    );
+    assert_eq!(json.matches("not assignable").count(), 1, "{json}");
+}
+
+#[test]
+fn compile_json_returns_no_files_for_an_unknown_incremental_uri() {
+    assert_eq!(
+        torque_compiler::compile_json(
+            r#"{"files":[{"uri":"memory://unknown.tq","text":""}],"incremental":true}"#,
+        ),
+        r#"{"files":[],"parseCount":0}"#
+    );
+}
+
+#[test]
+fn compile_json_reports_invalid_input() {
+    for (input, message) in [
+        ("[]", "expected an object"),
+        ("{}", "expected an array for `files`"),
+        (r#"{"files":[1]}"#, "expected an object in `files`"),
+        (r#"{"files":[{"text":""}]}"#, "expected a string for `uri`"),
+        (
+            r#"{"files":[{"uri":"","text":1}]}"#,
+            "expected a string for `text`",
+        ),
+        (
+            r#"{"files":[],"checkUris":1}"#,
+            "expected an array for `checkUris`",
+        ),
+        (
+            r#"{"files":[],"checkUris":[1]}"#,
+            "expected a string for `checkUris`",
+        ),
+        (
+            r#"{"files":[],"incremental":1}"#,
+            "expected a boolean for `incremental`",
+        ),
+    ] {
+        assert_eq!(
+            torque_compiler::compile_json(input),
+            format!(
+                r#"{{"files":[{{"definitions":[],"diagnostics":[{{"end":0,"file":0,"message":"Invalid compiler input: {message}","severity":"error","start":0}}],"includes":[],"symbols":[],"uri":""}}],"parseCount":0}}"#
+            )
+        );
+    }
+    assert!(torque_compiler::compile_json("{").contains("Invalid compiler input: "));
+}
+
+#[test]
 fn object_alias_to_heapobject_union_does_not_overflow() {
     let source = r#"
 type Object = Smi | HeapObject;

@@ -15,7 +15,7 @@
       },
       "isBackground": true,
       "problemMatcher": {
-        "owner": "rolldown",
+        "owner": "vite-plus",
         "pattern": {
           "regexp": "^error:\\s*(.*)$",
           "message": 1
@@ -23,7 +23,7 @@
         "background": {
           "activeOnStart": true,
           "beginsPattern": ".",
-          "endsPattern": "Waiting for changes"
+          "endsPattern": "Rebuilt in|Build failed"
         }
       }
     }

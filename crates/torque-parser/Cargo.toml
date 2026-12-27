@@ -6,6 +6,7 @@ license.workspace = true
 description = "Syntax analysis for V8 Torque"
 
 [dependencies]
+haymdall.workspace = true
 torque-ast.workspace = true
 torque-diagnostic.workspace = true
 torque-lexer.workspace = true

@@ -15,9 +15,11 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - uses: voidzero-dev/setup-vp@f73b5bad028718b08aaee25279c97aecd73644b3 # v1.23.2
         with:
-          bun-version: 1.4.2
+          node-version: 24
+          run-install: |
+            - args: ["--frozen-lockfile"]
       - name: Install nightly toolchain
         run: rustup toolchain install nightly --profile minimal --component rustfmt
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -34,21 +36,16 @@ jobs:
       - run: cargo test --workspace
       - name: Install wasm-pack
         run: cargo install wasm-pack
-      - run: bun install --frozen-lockfile
-      - run: bun run build:wasm
+      - run: vp run build:wasm
       - parallel:
-          - name: Lint
-            run: bun run lint
-          - name: Format
-            run: bun run format:check
-          - name: Typecheck
-            run: bun run typecheck
+          - name: Check
+            run: vp check
           - name: Compile
-            run: bun run bundle
+            run: vp pack
           - name: Test
-            run: bun test src
+            run: vp test
       - name: Package
-        run: bun run package
+        run: vp run package
       - name: VSIX must not contain source maps
         run: |
           if unzip -Z1 ./*.vsix | grep -E '\.map$'; then

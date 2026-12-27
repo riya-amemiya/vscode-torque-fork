@@ -6,5 +6,5 @@ license.workspace = true
 description = "Diagnostics and symbol records for the V8 Torque frontend"
 
 [dependencies]
-serde.workspace = true
+ninjson.workspace = true
 torque-span.workspace = true

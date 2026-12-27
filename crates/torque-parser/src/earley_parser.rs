@@ -1,5 +1,8 @@
 use std::collections::BTreeMap;
+use std::sync::LazyLock;
 
+use haymdall::memchr2;
+use haymdall::memmem::Finder;
 use torque_span::Span;
 
 use crate::torque_grammar::{ActionContext, Value};
@@ -9,6 +12,8 @@ pub(crate) type RuleId = u32;
 pub(crate) type Action = fn(&mut ActionContext, &mut ParseResultIterator) -> Option<Value>;
 
 const NONE: u32 = u32::MAX;
+
+static BLOCK_COMMENT_END: LazyLock<Finder> = LazyLock::new(|| Finder::new(b"*/"));
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Pattern {
@@ -281,29 +286,18 @@ fn match_whitespace(text: &[u8], mut pos: usize) -> Result<usize, Failure> {
             continue;
         }
         if byte_at(text, pos) == b'/' && byte_at(text, pos + 1) == b'/' {
-            pos += 2;
-            while byte_at(text, pos) != 0 && byte_at(text, pos) != b'\n' {
-                pos += 1;
-            }
+            pos = memchr2(0, b'\n', &text[pos..]).map_or(text.len(), |length| pos + length);
             continue;
         }
         if byte_at(text, pos) == b'/' && byte_at(text, pos + 1) == b'*' {
-            let start = pos;
-            pos += 2;
-            loop {
-                if pos >= text.len() {
-                    return Err(Failure {
-                        message: "Unterminated block comment".into(),
-                        begin: start,
-                        end: text.len(),
-                    });
-                }
-                if text[pos] == b'*' && byte_at(text, pos + 1) == b'/' {
-                    pos += 2;
-                    break;
-                }
-                pos += 1;
-            }
+            let Some(length) = BLOCK_COMMENT_END.find(&text[pos + 2..]) else {
+                return Err(Failure {
+                    message: "Unterminated block comment".into(),
+                    begin: pos,
+                    end: text.len(),
+                });
+            };
+            pos += length + 4;
             continue;
         }
         return Ok(pos);

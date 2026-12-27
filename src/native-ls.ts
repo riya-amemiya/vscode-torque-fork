@@ -52,7 +52,7 @@ class TorqueErrorHandler implements ErrorHandler {
   ): ErrorHandlerResult {
     this.output.error(error.toString());
     if (message !== undefined) {
-      this.output.error(message.toString());
+      this.output.error(JSON.stringify(message));
     }
     return { action: ErrorAction.Continue };
   }

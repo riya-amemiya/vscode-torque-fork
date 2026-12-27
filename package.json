@@ -19,31 +19,26 @@
   "main": "./dist/extension.js",
   "scripts": {
     "build:wasm": "wasm-pack build crates/torque-compiler --release --target web",
-    "bundle": "rolldown -c",
-    "compile": "bun run build:wasm && bun run bundle",
-    "format": "oxfmt",
-    "format:check": "oxfmt --check",
-    "lint": "oxlint",
+    "bundle": "vp pack",
+    "check": "vp check",
+    "compile": "vp run build:wasm && vp pack",
+    "format": "vp fmt",
     "package": "vsce package --no-dependencies",
-    "test": "bun test src",
+    "test": "vp test",
     "test:compiler": "cargo test --workspace",
-    "typecheck": "tsc --noEmit",
-    "vscode:prepublish": "rolldown -c --minify",
-    "watch": "rolldown -c --watch"
+    "vscode:prepublish": "vp pack --minify",
+    "watch": "vp pack --watch"
   },
   "dependencies": {
     "@wasm-fmt/clang-format": "23.1.7",
     "vscode-languageclient": "12.0.0"
   },
   "devDependencies": {
-    "@types/bun": "1.5.0",
     "@types/node": "26.6.12",
     "@types/vscode": "1.125.0",
     "@vscode/vsce": "4.1.1",
-    "oxfmt": "0.83.0",
-    "oxlint": "1.98.0",
-    "rolldown": "1.5.1",
-    "typescript": "7.1.2"
+    "typescript": "7.1.2",
+    "vite-plus": "1.12.0"
   },
   "contributes": {
     "configuration": {
@@ -172,6 +167,7 @@
   "engines": {
     "vscode": "^1.125.0"
   },
+  "packageManager": "bun@1.4.2",
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": "limited",
