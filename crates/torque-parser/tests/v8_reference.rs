@@ -38,10 +38,7 @@ fn parser_errors_match_v8() {
         messages("macro F(): void { a = b-1; }"),
         [error("Parser Error: unexpected token \"-1\"", 23, 25)]
     );
-    assert_eq!(
-        messages("macro F(): void { let type = 1; }"),
-        [error("Parser Error: unexpected token \"type\"", 22, 26)]
-    );
+    assert!(messages("macro F(): void { let type = 1; }").is_empty());
     assert_eq!(
         messages("extern macro F(x: Smi): Smi;"),
         [error("Parser Error: unexpected token \":\"", 16, 17)]

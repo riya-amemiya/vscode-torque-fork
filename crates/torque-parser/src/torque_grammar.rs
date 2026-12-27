@@ -48,7 +48,10 @@ const BUILD_FLAGS: &[(&str, bool)] = &[
         false,
     ),
     ("V8_INTL_SUPPORT", true),
+    ("V8_ADD_DESCRIPTOR_ARRAY_LOOKUP_TABLE", true),
+    ("V8_ENABLE_DESCRIPTOR_ARRAY_LOOKUP_TABLE", true),
     ("V8_ENABLE_SWISS_NAME_DICTIONARY", false),
+    ("V8_ENABLE_PROMISE_HOOKS", true),
     ("V8_ENABLE_JAVASCRIPT_PROMISE_HOOKS", false),
     ("V8_ENABLE_CONTINUATION_PRESERVED_EMBEDDER_DATA", true),
     ("TRUE_FOR_TESTING", true),
@@ -1286,6 +1289,7 @@ fn make_class_field(
             is_const,
             index,
             bits: None,
+            offset: None,
         },
         conditions,
     ))
@@ -1305,6 +1309,7 @@ fn make_struct_field(
         is_const,
         index: None,
         bits: None,
+        offset: None,
     }))
 }
 
@@ -1315,6 +1320,7 @@ fn make_bit_field_declaration(
     let name = results.next().into_ident();
     let (ty, _) = results.next().into_type();
     let num_bits = results.next().into_int32();
+    let offset = results.next().into_opt().map(Value::into_int32);
     Some(Value::Field(FieldDecl {
         name,
         ty,
@@ -1322,6 +1328,7 @@ fn make_bit_field_declaration(
         is_const: false,
         index: None,
         bits: Some(num_bits),
+        offset,
     }))
 }
 
@@ -3099,8 +3106,10 @@ fn build_grammar() -> Grammar {
 
     let identifier_pattern = b.pattern(Pattern::Identifier);
     let t_runtime = b.token("runtime");
+    let t_type = b.token("type");
     b.add_rule(identifier, vec![identifier_pattern], yield_matched_input);
     b.add_rule(identifier, vec![t_runtime], yield_matched_input);
+    b.add_rule(identifier, vec![t_type], yield_matched_input);
 
     b.add_rule(name, vec![identifier], make_identifier);
 
@@ -3234,7 +3243,6 @@ fn build_grammar() -> Grammar {
     );
 
     let t_colon = b.token(":");
-    let t_type = b.token("type");
     let t_extends = b.token("extends");
     let generic_constraint = b.sequence(vec![t_extends, type_]);
     let optional_generic_constraint = b.optional(generic_constraint);
@@ -3358,6 +3366,9 @@ fn build_grammar() -> Grammar {
     );
 
     let t_bit = b.token("bit");
+    let t_at = b.token("at");
+    let bit_field_offset = b.sequence(vec![t_at, int32_literal]);
+    let optional_bit_field_offset = b.optional(bit_field_offset);
     b.add_rule(
         bit_field_declaration,
         vec![
@@ -3367,6 +3378,7 @@ fn build_grammar() -> Grammar {
             t_colon,
             int32_literal,
             t_bit,
+            optional_bit_field_offset,
             t_semicolon,
         ],
         make_bit_field_declaration,

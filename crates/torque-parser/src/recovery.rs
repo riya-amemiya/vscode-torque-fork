@@ -1342,6 +1342,11 @@ impl<'a> Parser<'a> {
         } else {
             None
         };
+        let offset = if bitfield && self.eat("at") {
+            self.take().and_then(|t| t.text.parse().ok())
+        } else {
+            None
+        };
         self.expect(";");
         Some(FieldDecl {
             name,
@@ -1350,6 +1355,7 @@ impl<'a> Parser<'a> {
             is_const,
             index,
             bits,
+            offset,
         })
     }
 
