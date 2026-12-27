@@ -83,6 +83,8 @@ struct Checker {
     callables: HashMap<String, Vec<usize>>,
     bindings: Vec<Binding>,
     scopes: Vec<Scope>,
+    namespaces: HashSet<String>,
+    current_namespace: String,
     error_ty: TypeId,
     void_ty: TypeId,
     never_ty: TypeId,
@@ -150,6 +152,8 @@ impl Checker {
             scopes: vec![Scope {
                 values: HashMap::new(),
             }],
+            namespaces: HashSet::new(),
+            current_namespace: String::new(),
             error_ty,
             void_ty,
             never_ty,
@@ -545,6 +549,7 @@ impl Checker {
             match decl {
                 Decl::Namespace { name, body } => {
                     let next = qualify(ns, &name.name);
+                    self.namespaces.insert(next.clone());
                     self.add_symbol(&Binding {
                         name: name.name.clone(),
                         kind: "namespace".into(),
@@ -1045,7 +1050,12 @@ impl Checker {
     fn check_decls(&mut self, decls: &[Decl]) {
         for decl in decls {
             match decl {
-                Decl::Namespace { body, .. } => self.check_decls(body),
+                Decl::Namespace { name, body } => {
+                    let inner = qualify(&self.current_namespace, &name.name);
+                    let outer = std::mem::replace(&mut self.current_namespace, inner);
+                    self.check_decls(body);
+                    self.current_namespace = outer;
+                }
                 Decl::Const { name, ty, init, .. } => {
                     let expected = self.resolve_type_expr(ty);
                     if let Some(init) = init {
@@ -2092,6 +2102,13 @@ impl Checker {
                 &mut inference_failure,
             ));
         }
+        if name == short
+            && matched
+                .iter()
+                .any(|(binding, _, _)| self.is_in_enclosing_scope(binding))
+        {
+            matched.retain(|(binding, _, _)| self.is_in_enclosing_scope(binding));
+        }
         if let Some(expected) = expected {
             let fitting: Vec<_> = matched
                 .iter()
@@ -2104,6 +2121,16 @@ impl Checker {
         }
         matched.sort_by_key(|item| -item.2);
         (matched, inference_failure)
+    }
+
+    fn is_in_enclosing_scope(&self, binding: &Binding) -> bool {
+        binding.container.as_ref().is_none_or(|container| {
+            !self.namespaces.contains(container)
+                || self
+                    .current_namespace
+                    .strip_prefix(container.as_str())
+                    .is_some_and(|rest| rest.is_empty() || rest.starts_with("::"))
+        })
     }
 
     fn match_all_candidates(
