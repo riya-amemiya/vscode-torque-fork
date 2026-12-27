@@ -21,20 +21,20 @@ public issue for security reports.
 
 ## Development
 
-Install [Bun](https://bun.sh/) and
+Install [Bun](https://bun.sh/), Node.js 22.18 or later, and
 [wasm-pack](https://github.com/wasm-bindgen/wasm-pack). `bun run build:wasm`
 writes the compiler package to `crates/torque-compiler/pkg`, which the sources
-import as `torque-compiler` through the `paths` entry in `tsconfig.json`. Run
-the same checks CI runs on every pull request:
+import as `torque-compiler` through the `paths` entry in `tsconfig.json`.
+[Vite+](https://viteplus.dev/) checks, tests, and bundles the TypeScript
+sources, and `vite.config.ts` holds its configuration. Run the same checks CI
+runs on every pull request:
 
 ```
 bun install
 bun run build:wasm
-bun run lint
-bun run format:check
-bun run typecheck
+bun run check
 bun run compile
-bun test src
+bun run test
 bun run test:compiler
 cargo +nightly fmt --all -- --check
 cargo clippy --workspace -- -D warnings

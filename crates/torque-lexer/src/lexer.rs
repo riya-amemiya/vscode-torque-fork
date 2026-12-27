@@ -12,7 +12,14 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+use std::sync::LazyLock;
+
+use haymdall::memmem::Finder;
+use haymdall::{memchr, memchr3};
+
 use crate::token::{Token, TokenKind, is_keyword};
+
+static BLOCK_COMMENT_END: LazyLock<Finder> = LazyLock::new(|| Finder::new(b"*/"));
 
 const MULTI_PUNCT: &[&str] = &[
     "...", "::", "=>", "==", "!=", "<=", ">=", "&&", "||", "++", "--", "->", "+=", "-=", "*=",
@@ -42,10 +49,7 @@ pub fn tokenize(text: &str) -> Vec<Token> {
         }
 
         if c == b'/' && bytes.get(index + 1) == Some(&b'/') {
-            index += 2;
-            while index < bytes.len() && bytes[index] != b'\n' {
-                index += 1;
-            }
+            index = memchr(b'\n', &bytes[index..]).map_or(bytes.len(), |length| start + length);
             tokens.push(Token {
                 kind: TokenKind::Comment,
                 text: text[start..index].to_string(),
@@ -57,17 +61,9 @@ pub fn tokenize(text: &str) -> Vec<Token> {
         }
 
         if c == b'/' && bytes.get(index + 1) == Some(&b'*') {
-            index += 2;
-            let mut terminated = false;
-            while index < bytes.len() {
-                if bytes[index] == b'*' && bytes.get(index + 1) == Some(&b'/') {
-                    index += 2;
-                    terminated = true;
-                    break;
-                }
-                index += 1;
-            }
-            tokens.push(if terminated {
+            let length = BLOCK_COMMENT_END.find(&bytes[index + 2..]);
+            index = length.map_or(bytes.len(), |length| start + length + 4);
+            tokens.push(if length.is_some() {
                 Token {
                     kind: TokenKind::Comment,
                     text: text[start..index].to_string(),
@@ -92,6 +88,11 @@ pub fn tokenize(text: &str) -> Vec<Token> {
             index += 1;
             let mut terminated = false;
             while index < bytes.len() {
+                let Some(length) = memchr3(b'\\', quote, b'\n', &bytes[index..]) else {
+                    index = bytes.len();
+                    break;
+                };
+                index += length;
                 let current = bytes[index];
                 if current == b'\\' {
                     index += 1;
@@ -103,12 +104,8 @@ pub fn tokenize(text: &str) -> Vec<Token> {
                 if current == quote {
                     index += 1;
                     terminated = true;
-                    break;
                 }
-                if current == b'\n' {
-                    break;
-                }
-                index += 1;
+                break;
             }
             tokens.push(if terminated {
                 Token {
@@ -405,6 +402,34 @@ mod tests {
                 .iter()
                 .any(|t| t.message.as_deref() == Some("Unterminated block comment"))
         );
+    }
+
+    #[test]
+    fn ends_line_comments_before_the_newline_or_at_the_end() {
+        let tokens = tokenize("// first\nx // last");
+        assert_eq!(tokens[0].text, "// first");
+        assert_eq!(tokens[1].text, "x");
+        assert_eq!(tokens[2].text, "// last");
+    }
+
+    #[test]
+    fn ends_block_comments_at_the_first_terminator() {
+        let tokens = tokenize("/* a * b\n */x/**/ /*/");
+        assert_eq!(tokens[0].text, "/* a * b\n */");
+        assert_eq!(tokens[1].text, "x");
+        assert_eq!(tokens[2].text, "/**/");
+        assert_eq!(tokens[3].kind, TokenKind::Error);
+        assert_eq!((tokens[3].start, tokens[3].end), (18, 21));
+    }
+
+    #[test]
+    fn keeps_escapes_and_stops_strings_at_a_newline() {
+        let tokens = tokenize("'a\\'\\\u{3b1}' \"open\nx");
+        assert_eq!(tokens[0].kind, TokenKind::String);
+        assert_eq!(tokens[0].text, "'a\\'\\\u{3b1}'");
+        assert_eq!(tokens[1].kind, TokenKind::Error);
+        assert_eq!(tokens[1].text, "\"open");
+        assert_eq!(tokens[2].text, "x");
     }
 
     #[test]

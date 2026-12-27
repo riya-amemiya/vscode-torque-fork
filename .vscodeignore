@@ -11,8 +11,6 @@ Cargo.toml
 Cargo.lock
 rust-toolchain.toml
 tsconfig.json
-.oxlintrc.json
-.oxfmtrc.json
-rolldown.config.mjs
+vite.config.ts
 bun.lock
 **/*.map

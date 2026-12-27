@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vite-plus/test";
 import { formatTorque } from "./format-torque";
 
 const messy = `namespace torque{

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vite-plus/test";
 import { analyzeDocument, type DocumentAnalysis } from "./analyze";
 import { positionToOffset } from "./positions";
 import { semanticTokensFor, type SemanticSpan } from "./semantic-tokens";

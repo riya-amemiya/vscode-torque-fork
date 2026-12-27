@@ -15,22 +15,29 @@
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
-use serde::{Deserialize, Serialize};
+use ninjson::{Out, ToJson, Value};
 
 use torque_check::{FileAnalysis, check_files_select, check_incremental, env_uri_index};
 use torque_parser::{ParseOutput, parse_file};
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug)]
 pub struct SourceFileInput {
     pub uri: String,
     pub text: String,
 }
 
-#[derive(Clone, Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug)]
 pub struct CompileResult {
     pub files: Vec<FileAnalysis>,
     pub parse_count: u32,
+}
+
+impl ToJson for CompileResult {
+    fn to_json(&self, out: &mut Out<'_>) {
+        out.object()
+            .field("files", &self.files)
+            .field("parseCount", &self.parse_count);
+    }
 }
 
 struct CachedParse {
@@ -111,47 +118,98 @@ pub fn compile_incremental(uri: &str, text: &str) -> Option<CompileResult> {
     })
 }
 
-pub fn compile_json(input: &str) -> String {
-    #[derive(Deserialize)]
-    struct Input {
-        files: Vec<SourceFileInput>,
-        #[serde(default, rename = "checkUris")]
-        check_uris: Option<Vec<String>>,
-        #[serde(default)]
-        incremental: bool,
+struct Input {
+    files: Vec<SourceFileInput>,
+    check_uris: Option<Vec<String>>,
+    incremental: bool,
+}
+
+fn read_string(value: Option<Value>, name: &str) -> Result<String, String> {
+    match value {
+        Some(Value::String(text)) => Ok(text),
+        _ => Err(format!("expected a string for `{name}`")),
     }
-    match serde_json::from_str::<Input>(input) {
+}
+
+fn read_source_file(value: Value) -> Result<SourceFileInput, String> {
+    let Value::Object(mut fields) = value else {
+        return Err("expected an object in `files`".into());
+    };
+    Ok(SourceFileInput {
+        uri: read_string(fields.remove("uri"), "uri")?,
+        text: read_string(fields.remove("text"), "text")?,
+    })
+}
+
+fn read_input(input: &str) -> Result<Input, String> {
+    let Value::Object(mut fields) = ninjson::parse(input).map_err(|error| error.to_string())?
+    else {
+        return Err("expected an object".into());
+    };
+    let Some(Value::Array(files)) = fields.remove("files") else {
+        return Err("expected an array for `files`".into());
+    };
+    Ok(Input {
+        files: files
+            .into_iter()
+            .map(read_source_file)
+            .collect::<Result<_, _>>()?,
+        check_uris: match fields.remove("checkUris") {
+            None | Some(Value::Null) => None,
+            Some(Value::Array(uris)) => Some(
+                uris.into_iter()
+                    .map(|uri| read_string(Some(uri), "checkUris"))
+                    .collect::<Result<_, _>>()?,
+            ),
+            Some(_) => return Err("expected an array for `checkUris`".into()),
+        },
+        incremental: match fields.remove("incremental") {
+            None => false,
+            Some(Value::Bool(incremental)) => incremental,
+            Some(_) => return Err("expected a boolean for `incremental`".into()),
+        },
+    })
+}
+
+pub fn compile_json(input: &str) -> String {
+    match read_input(input) {
         Ok(parsed) if parsed.incremental && parsed.files.len() == 1 => {
             let file = &parsed.files[0];
-            serde_json::to_string(&compile_incremental(&file.uri, &file.text).unwrap_or(
+            ninjson::to_string(&compile_incremental(&file.uri, &file.text).unwrap_or(
                 CompileResult {
                     files: Vec::new(),
                     parse_count: 0,
                 },
             ))
-            .unwrap_or_else(|_| "{\"files\":[],\"parseCount\":0}".into())
         }
-        Ok(parsed) => serde_json::to_string(&compile_with_check(
+        Ok(parsed) => ninjson::to_string(&compile_with_check(
             &parsed.files,
             parsed.check_uris.as_deref(),
-        ))
-        .unwrap_or_else(|_| "{\"files\":[]}".into()),
-        Err(error) => serde_json::json!({
-            "files": [{
-                "uri": "",
-                "diagnostics": [{
-                    "message": format!("Invalid compiler input: {error}"),
-                    "start": 0,
-                    "end": 0,
-                    "severity": "error",
-                    "file": 0
-                }],
-                "symbols": [],
-                "includes": [],
-                "definitions": []
-            }],
-            "parseCount": 0
-        })
-        .to_string(),
+        )),
+        Err(error) => ninjson::to_string(&Value::from([
+            (
+                "files",
+                Value::Array(vec![Value::from([
+                    ("uri", Value::from("")),
+                    (
+                        "diagnostics",
+                        Value::Array(vec![Value::from([
+                            (
+                                "message",
+                                Value::from(format!("Invalid compiler input: {error}")),
+                            ),
+                            ("start", Value::from(0)),
+                            ("end", Value::from(0)),
+                            ("severity", Value::from("error")),
+                            ("file", Value::from(0)),
+                        ])]),
+                    ),
+                    ("symbols", Value::Array(Vec::new())),
+                    ("includes", Value::Array(Vec::new())),
+                    ("definitions", Value::Array(Vec::new())),
+                ])]),
+            ),
+            ("parseCount", Value::from(0)),
+        ])),
     }
 }

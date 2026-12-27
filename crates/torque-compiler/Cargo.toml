@@ -9,8 +9,7 @@ description = "V8 Torque frontend compiler for diagnostics and go-to-definition"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-serde.workspace = true
-serde_json.workspace = true
+ninjson.workspace = true
 torque-check.workspace = true
 torque-diagnostic.workspace = true
 torque-parser.workspace = true

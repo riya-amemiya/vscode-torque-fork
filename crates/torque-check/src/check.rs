@@ -15,15 +15,14 @@
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
+use ninjson::{Out, ToJson};
 use torque_ast::*;
 use torque_diagnostic::{Definition, Diagnostic, IncludeInfo, SymbolInfo};
 use torque_span::Span;
 
 use crate::types::{FieldInfo, TypeId, TypeKind, TypeStore};
-use serde::Serialize;
 
-#[derive(Clone, Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug)]
 pub struct FileAnalysis {
     pub uri: String,
     pub diagnostics: Vec<Diagnostic>,
@@ -31,6 +30,18 @@ pub struct FileAnalysis {
     pub includes: Vec<IncludeInfo>,
     pub definitions: Vec<Definition>,
     pub builtin_types: Vec<String>,
+}
+
+impl ToJson for FileAnalysis {
+    fn to_json(&self, out: &mut Out<'_>) {
+        out.object()
+            .field("uri", &self.uri)
+            .field("diagnostics", &self.diagnostics)
+            .field("symbols", &self.symbols)
+            .field("includes", &self.includes)
+            .field("definitions", &self.definitions)
+            .field("builtinTypes", &self.builtin_types);
+    }
 }
 
 #[derive(Clone, Debug)]

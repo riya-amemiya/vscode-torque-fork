@@ -17,11 +17,9 @@
 
 Describe how you verified the change.
 
-- [ ] `bun run lint`
-- [ ] `bun run format:check`
-- [ ] `bun run typecheck`
+- [ ] `bun run check`
 - [ ] `bun run compile`
-- [ ] `bun test src`
+- [ ] `bun run test`
 - [ ] `bun run test:compiler`
 
 If this change affects editor behavior (go to definition, completions,
