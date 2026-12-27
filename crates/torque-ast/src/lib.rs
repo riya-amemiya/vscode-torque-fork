@@ -353,6 +353,7 @@ pub struct FieldDecl {
     pub is_const: bool,
     pub index: Option<Expr>,
     pub bits: Option<i32>,
+    pub offset: Option<i32>,
 }
 
 #[derive(Clone, Debug)]
