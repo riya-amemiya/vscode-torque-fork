@@ -2035,3 +2035,37 @@ macro Main(value: InventedHeapType): InventedHeapType {
         file.diagnostics
     );
 }
+
+#[test]
+fn unqualified_call_ignores_overloads_from_unrelated_namespaces() {
+    let unrelated = r#"
+namespace unsafe {
+extern macro Allocate(intptr): HeapObject;
+}
+"#;
+    let caller = r#"
+namespace torque_internal {
+type UninitializedHeapObject extends HeapObject;
+extern macro Allocate(intptr): UninitializedHeapObject;
+macro AllocateFromNew(sizeInBytes: intptr): UninitializedHeapObject {
+  const res = Allocate(sizeInBytes);
+  return res;
+}
+}
+"#;
+    let result = compile(&[
+        SourceFileInput {
+            uri: "memory://unrelated.tq".into(),
+            text: unrelated.trim().into(),
+        },
+        SourceFileInput {
+            uri: "memory://caller.tq".into(),
+            text: caller.trim().into(),
+        },
+    ]);
+    assert!(
+        result.files[1].diagnostics.is_empty(),
+        "{:?}",
+        result.files[1].diagnostics
+    );
+}
