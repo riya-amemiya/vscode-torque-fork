@@ -30,7 +30,7 @@
     "watch": "vp pack --watch"
   },
   "dependencies": {
-    "@wasm-fmt/clang-format": "23.1.7",
+    "@wasm-fmt/clang-format": "23.1.8",
     "vscode-languageclient": "12.0.0"
   },
   "devDependencies": {
